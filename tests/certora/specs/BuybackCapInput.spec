@@ -2,7 +2,7 @@ import "../helpers/BuybackInvariants.spec";
 import "../helpers/BuybackCapCheck.spec";
 
 /*
- * TokenBuyback.executeBuyback: what it gives the cap and slippage check.
+ * TokenBuyback.executeBuyback: what it gives the cap and slippage check, and that it leaves the usage to the check.
  *
  * The check is replaced by one that writes down its arguments (BuybackCapCheck.spec), so a wrong amount shows up here.
  * What the check does with them is in BuybackCapMath.spec and BuybackSlippage.spec, where it runs for real.
@@ -61,4 +61,30 @@ rule failingCapCheckStopsBuybackSatisfy(
     bool reverted = lastReverted;
     satisfy reverted && capCheckFailsG && ready && e.msg.value == 0 && e.block.timestamp <= deadline
         && !routerFailsG && !tokenFailsG[tokenIn] && !tokenFailsG[BASE_ASSET()] && minOut == 0;
+}
+
+/// `executeBuyback` itself changes neither the usage nor `lastUpdate`, so the check starts from the stored values. The
+/// check is replaced here by a model that writes neither, so any change would come from the code around it
+rule onlyCapCheckWritesUsage(
+    env e, address tokenIn, uint256 amountIn, uint256 minOut, uint256 deadline, address router, bytes data, address c
+) {
+    // A call back to `setDailyCapUsd` can lower the usage
+    require !routerCallsBackG;
+    uint256 used0 = usdConsumedInWindow();
+    uint256 last0 = lastUpdate();
+    executeBuyback(e, tokenIn, amountIn, minOut, deadline, router, data, c);
+    assert usdConsumedInWindow() == used0;
+    assert lastUpdate() == last0;
+}
+
+/// There is usage from an earlier time, and the buyback sells something
+rule onlyCapCheckWritesUsageSatisfy(
+    env e, address tokenIn, uint256 amountIn, uint256 minOut, uint256 deadline, address router, bytes data, address c
+) {
+    // Same as in the rule above
+    require !routerCallsBackG;
+    uint256 used0 = usdConsumedInWindow();
+    uint256 last0 = lastUpdate();
+    executeBuyback(e, tokenIn, amountIn, minOut, deadline, router, data, c);
+    satisfy used0 > 0 && last0 < e.block.timestamp && checkedInG > 0;
 }

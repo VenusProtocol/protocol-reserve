@@ -2,7 +2,8 @@
  * The cap and slippage check of `executeBuyback`, replaced by one that writes down what it was given and may revert.
  *
  * For rules about everything around the check. The check itself is run for real in BuybackCapMath.spec and
- * BuybackSlippage.spec. It moves no token. Rules that use this file say nothing about the usage or `lastUpdate`.
+ * BuybackSlippage.spec. This one moves no token and writes neither the usage nor `lastUpdate`, so a rule that uses this
+ * file can only show what the code around the check does to them.
  */
 
 methods {
