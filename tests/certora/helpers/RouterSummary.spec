@@ -7,6 +7,8 @@ import "TokenSummary.spec";
  * amount of any token (the input token and the base asset included), change every other balance, and call back.
  * Several pulls of one token add up to one pull. `routerTokenG` is any token: a pull of a token without an allowance is
  * 0. A router that is itself a token is left out, since a call to a token could move the buyback's whole balance.
+ * `tokenSentG` books a pull under the router, because its allowance was used. The router may have the tokens sent to
+ * any account, for example a pool. The contract does not check that account, so no rule says who receives a pull.
  *
  * Calls into ProtocolShareReserve and the distributor can only send tokens to the buyback, which is covered. A release
  * that also notifies the buyback reverts on the buyback's lock.
@@ -47,6 +49,7 @@ function routerCall(address router, bytes data) returns bytes {
     tokenSpendAllowance(routerTokenG, currentContract, router, pulled);
     tokenBalanceG[routerTokenG][currentContract] =
         assert_uint256(tokenBalanceG[routerTokenG][currentContract] - pulled);
+    // Booked under the router whoever receives the tokens, see the note above
     tokenSentG[routerTokenG][currentContract][router] = tokenSentG[routerTokenG][currentContract][router] + pulled;
 
     havoc tokenBalanceG assuming forall address token.

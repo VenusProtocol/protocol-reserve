@@ -4,7 +4,8 @@ import "../helpers/BuybackInvariants.spec";
  * TokenBuyback: every way a token can leave, and the exact behaviour of `forwardBaseAsset` and `sweepToken`.
  *
  * Tokens leave only as a pull of the named router in `executeBuyback`, as base asset to `DESTINATION`, or through the
- * owner's `sweepToken`. `tokenSentG` counts what the buyback sent to each account.
+ * owner's `sweepToken`. `tokenSentG` counts what the buyback sent to each account. A pull counts under the
+ * router that made it, whoever receives the tokens.
  * Models: standard tokens (TokenSummary.spec), any permission answer (AcmSummary.spec), any price or a revert
  * (OracleSummary.spec), and a router that pulls, pays and calls back (RouterSummary.spec).
  *
@@ -16,7 +17,8 @@ methods {
     function owner() external returns (address) envfree;
 }
 
-/// Over every function: who can make a token leave, which token, and to whom
+/// Over every function: who can make a token leave, which token, and to whom. For a pull, `to` is the
+/// router that made it
 rule tokensLeaveOnlyAsAllowed(env e, method f, calldataarg args, address token, address to)
     filtered { f -> canWrite(f) }
 {
@@ -46,8 +48,8 @@ rule tokensLeaveOnlyAsAllowedSatisfy(env e, address c, uint256 amount) {
     satisfy tokenSentG[BASE_ASSET()][currentContract][DESTINATION()] > sent0 && e.msg.sender != owner();
 }
 
-/// In a buyback the named router takes at most `amountIn` of `tokenIn`. Besides that only the base asset moves, to
-/// `DESTINATION`, and no other token falls (TokenBuyback.sol:256, :269)
+/// In a buyback the named router pulls at most `amountIn` of `tokenIn`, to any account. Besides that only the base
+/// asset moves, to `DESTINATION`, and no other token falls (TokenBuyback.sol:256, :269)
 rule buybackSpendsAtMostAmountIn(
     env e, address tokenIn, uint256 amountIn, uint256 minOut, uint256 deadline, address router, bytes data, address c,
     address token, address to
